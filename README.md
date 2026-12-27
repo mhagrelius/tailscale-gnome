@@ -96,12 +96,22 @@ make logs       # follow this extension's shell output
 make pack       # zip for extensions.gnome.org
 ```
 
-To try changes without touching your session, run a headless shell against an
-isolated dconf profile:
+After `make install`, try the extension in a headless GNOME Shell. The
+`--headless` flag alone still shares your desktop's settings. With the default
+dconf setup, this runs a separate session bus and enables the extension in a
+temporary configuration:
 
 ```sh
-gnome-shell --headless --virtual-monitor 1400x900 --wayland-display=wayland-ts
+(
+  testdir=$(mktemp -d) || exit 1
+  trap 'rm -rf -- "$testdir"' EXIT
+  export XDG_CONFIG_HOME="$testdir/config" XDG_RUNTIME_DIR="$testdir"
+  dbus-run-session -- sh -e <<'EOF'
+gsettings set org.gnome.shell enabled-extensions "['tailscale@hagreli.us']"
+exec gnome-shell --headless --virtual-monitor 1400x900 --wayland-display=wayland-ts
+EOF
+)
 ```
 
-`gnome-shell --nested` was removed in GNOME 50; nesting is the default and
-`--headless` is what works without taking over the seat.
+Press Ctrl+C to stop the test shell. The temporary settings are discarded.
+The extension still has access to the same files and Tailscale daemon.
